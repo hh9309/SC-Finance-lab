@@ -29,6 +29,7 @@ import {
   saveConfirmedModel,
   saveStoredKey,
 } from '../../utils/aiBrowserClient';
+import { PyRuntimeKind, runSolver } from '../../utils/pythonRuntime';
 import {
   DonutSliceChart,
   LineCurveChart,
@@ -74,6 +75,7 @@ export const Module10PythonAiDiagnosis: React.FC = () => {
   const [outputTab, setOutputTab] = useState<OutputTab>('all');
   const [pyLoading, setPyLoading] = useState<boolean>(false);
   const [pyError, setPyError] = useState<string | null>(null);
+  const [pyRuntime, setPyRuntime] = useState<PyRuntimeKind | null>(null);
 
   const [focusPrompt, setFocusPrompt] = useState<string>(FOCUS_PRESETS[0]);
   const [aiLoading, setAiLoading] = useState<boolean>(false);
@@ -205,17 +207,13 @@ export const Module10PythonAiDiagnosis: React.FC = () => {
   const runPythonCode = async () => {
     setPyLoading(true);
     setPyError(null);
+    setPyRuntime(null);
     try {
-      const response = await fetch('/api/python-solve', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(currentSolverPayload),
-      });
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.error || '代码执行失败');
-      }
-      setPythonResult(data as PythonSolverResult);
+      // 优先使用项目内 Node 服务端的真实 Python；
+      // 静态部署环境下自动回退到浏览器内置 Python（Pyodide），保证部署后仍可运行。
+      const { result, runtime } = await runSolver(currentSolverPayload, pythonSourceTemplate);
+      setPythonResult(result as PythonSolverResult);
+      setPyRuntime(runtime);
     } catch (err: unknown) {
       setPyError(err instanceof Error ? err.message : 'Python 引擎调用异常');
     } finally {
@@ -397,6 +395,13 @@ export const Module10PythonAiDiagnosis: React.FC = () => {
               <div className="flex items-center gap-2 text-xs font-semibold text-[#0F172A]">
                 <Terminal className="w-3.5 h-3.5 text-[#1B4D5C]" />
                 <span>输出窗口</span>
+                {pyRuntime && (
+                  <span className="font-normal text-[10px] text-[#64748B] bg-[#F1F5F9] border border-[#E2E8F0] rounded px-1.5 py-0.5">
+                    {pyRuntime === 'browser'
+                      ? '浏览器内置 Python (Pyodide)'
+                      : '项目内 Python 服务端'}
+                  </span>
+                )}
               </div>
               {pythonResult && (
                 <div className="flex items-center gap-1 p-0.5 bg-[#E2E8F0]/60 rounded-md">
@@ -441,8 +446,11 @@ export const Module10PythonAiDiagnosis: React.FC = () => {
             )}
 
             {pyLoading && (
-              <div className="py-12 text-center text-xs text-[#64748B] bg-white">
-                正在执行 Python 数值优化与蒙特卡洛仿真...
+              <div className="py-12 text-center space-y-1.5 text-xs text-[#64748B] bg-white">
+                <div>正在执行 Python 数值优化与蒙特卡洛仿真...</div>
+                <div className="text-[11px] text-[#94A3B8]">
+                  静态部署下首次运行需加载浏览器内置 Python 运行时（约 10MB），请稍候
+                </div>
               </div>
             )}
 
