@@ -34,6 +34,9 @@ import {
   LineCurveChart,
   StackedSliceBar,
 } from '../charts/LabVisuals';
+// 构建期直接内联 Python 源码：保证代码区始终可见、可复制，
+// 不依赖后端接口，开发态与打包后均可正常展示。
+import pythonSolverSource from '../../../server/python_solver.py?raw';
 
 const FOCUS_PRESETS = [
   '全面识别三流错配、质押跌价与核心企业信用传导风险',
@@ -65,7 +68,7 @@ export const Module10PythonAiDiagnosis: React.FC = () => {
     setAiDiagnosis,
   } = useLab();
 
-  const [pythonSourceTemplate, setPythonSourceTemplate] = useState<string>('');
+  const pythonSourceTemplate = pythonSolverSource;
   const [showSource, setShowSource] = useState<boolean>(true);
   const [copiedCode, setCopiedCode] = useState<boolean>(false);
   const [outputTab, setOutputTab] = useState<OutputTab>('all');
@@ -93,15 +96,6 @@ export const Module10PythonAiDiagnosis: React.FC = () => {
   const [chatError, setChatError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch('/api/python-source')
-      .then((r) => r.json())
-      .then((d) => {
-        if (d.code) setPythonSourceTemplate(d.code);
-      })
-      .catch(() => {
-        // ignore source fetch errors
-      });
-
     // 进入模块时，从当前浏览器会话同步已保存的模型选择与 API-Key
     setConfirmedModel(loadConfirmedModel());
     setApiKeys(loadStoredKeys());
@@ -329,7 +323,7 @@ export const Module10PythonAiDiagnosis: React.FC = () => {
           <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#E8EDF3]">
             <div>
               <h2 className="text-sm font-semibold text-[#0F172A]">
-                Python 3.11 供应链金融量化求解引擎
+                Python 数值优化与蒙特卡洛仿真引擎
               </h2>
               <p className="text-xs text-[#64748B] mt-0.5">
                 内置可移植求解脚本（项目内直接运行，也可一键复制至外部 Python 环境运行出图）
@@ -376,12 +370,17 @@ export const Module10PythonAiDiagnosis: React.FC = () => {
 
           {showSource && (
             <div className="rounded-lg overflow-hidden border border-[#1E293B]">
-              <div className="bg-[#1E293B] px-3.5 py-2 flex items-center justify-between text-[11px] text-[#94A3B8]">
-                <span className="font-mono-num">scf_solver.py · 已同步当前实验参数</span>
-                <span>图标题/图例/坐标轴均为英文 · 支持独立运行</span>
+              <div className="bg-[#1E293B] px-3.5 py-2 flex items-center justify-between gap-2 text-[11px] text-[#94A3B8]">
+                <span className="font-mono-num">
+                  scf_solver.py · 已同步当前实验参数 ·{' '}
+                  {runnablePythonCode ? runnablePythonCode.split('\n').length : 0} 行
+                </span>
+                <span className="whitespace-nowrap">
+                  图标题/图例/坐标轴均为英文 · 支持独立运行
+                </span>
               </div>
-              <div className="bg-[#0F172A] text-[#E2E8F0] p-4 overflow-x-auto max-h-60 text-[11px] font-mono-num leading-relaxed">
-                <pre>{runnablePythonCode || '正在加载 Python 脚本...'}</pre>
+              <div className="bg-[#0F172A] text-[#E2E8F0] p-4 overflow-auto max-h-[420px] text-[11px] font-mono-num leading-relaxed">
+                <pre>{runnablePythonCode || 'Python 源码加载中...'}</pre>
               </div>
             </div>
           )}
@@ -443,7 +442,7 @@ export const Module10PythonAiDiagnosis: React.FC = () => {
 
             {pyLoading && (
               <div className="py-12 text-center text-xs text-[#64748B] bg-white">
-                正在执行 Python 3.11 数值优化与蒙特卡洛仿真...
+                正在执行 Python 数值优化与蒙特卡洛仿真...
               </div>
             )}
 
